@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dice Roller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222d;
+      --text: #e8eef5;
+      --muted: #8b9bb4;
+      --accent: #5eead4;
+      --accent-dim: #2dd4bf33;
+      --gold: #fcd34d;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Outfit", system-ui, sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% -20%, #1e3a5f 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 3rem;
+      position: relative;
+    }
+
+    body.fx-sad-bg {
+      animation: sad-bg-dim 1.4s ease-out forwards;
+    }
+
+    @keyframes sad-bg-dim {
+      to {
+        filter: saturate(0.55) brightness(0.88);
+      }
+    }
+
+    body.fx-win-bg {
+      animation: win-bg-glow 1.8s ease-out forwards;
+    }
+
+    @keyframes win-bg-glow {
+      0% { filter: brightness(1); }
+      25% { filter: brightness(1.18) saturate(1.15); }
+      100% { filter: brightness(1); }
+    }
+
+    #fxRoot {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2400;
+      overflow: hidden;
+    }
+
+    .fx-gold-flash {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, #fff8e8 0%, #fcd34d55 35%, transparent 65%);
+      opacity: 0;
+      animation: fx-gold-flash-anim 0.55s ease-out forwards;
+    }
+
+    .fx-gold-flash.subtle {
+      background: radial-gradient(circle at 50% 45%, #fff8e8 0%, #fcd34d33 28%, transparent 58%);
+      animation: fx-gold-flash-anim 0.42s ease-out forwards;
+    }
+
+    @keyframes fx-gold-flash-anim {
+      0% { opacity: 0; transform: scale(0.6); }
+      35% { opacity: 1; }
+      100% { opacity: 0; transform: scale(1.35); }
+    }
+
+    .confetti-burst {
+      position: absolute;
+      width: 7px;
+      height: 11px;
+      border-radius: 2px;
+      margin-left: -4px;
+      margin-top: -6px;
+      pointer-events: none;
+      animation: confetti-burst-fly 2.2s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+    }
+
+    @keyframes confetti-burst-fly {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--vx), var(--vy)) rotate(var(--spin)) scale(0.35);
+      }
+    }
+
+    .confetti-streamer {
+      position: absolute;
+      height: 3px;
+      width: 22px;
+      border-radius: 2px;
+      margin-left: -11px;
+      margin-top: -2px;
+      pointer-events: none;
+      animation: streamer-fly 2.5s ease-out forwards;
+    }
+
+    @keyframes streamer-fly {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(var(--r0)) scaleX(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--vx), var(--vy)) rotate(var(--r1)) scaleX(2.2);
+      }
+    }
+
+    .fx-star-trail {
+      position: absolute;
+      font-size: 2rem;
+      pointer-events: none;
+      animation: star-trail 1.4s ease-out forwards;
+      filter: drop-shadow(0 0 10px #fcd34d);
+    }
+
+    @keyframes star-trail {
+      0% {
+        opacity: 0;
+        transform: translate(0, 0) scale(0) rotate(0deg);
+      }
+      20% { opacity: 1; }
+      100% {
+        opacity: 0;
+        transform: translate(var(--sx), var(--sy)) scale(1.4) rotate(200deg);
+      }
+    }
+
+    .fx-sad-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 55%, transparent 30%, #0a0d12cc 72%, #020305ee 100%);
+      animation: sad-vig-in 0.7s ease-out forwards, sad-vig-pulse 2.2s ease-in-out 0.7s infinite alternate;
+    }
+
+    .fx-sad-vignette.light {
+      background: radial-gradient(ellipse at 50% 55%, transparent 42%, #0a0d1288 78%, #020305aa 100%);
+      animation: sad-vig-in 0.55s ease-out forwards, sad-vig-pulse-soft 2.8s ease-in-out 0.55s infinite alternate;
+    }
+
+    @keyframes sad-vig-pulse-soft {
+      from { opacity: 0.55; filter: brightness(0.96); }
+      to { opacity: 0.72; filter: brightness(0.9); }
+    }
+
+    @keyframes sad-vig-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes sad-vig-pulse {
+      from { opacity: 0.85; filter: brightness(0.92); }
+      to { opacity: 1; filter: brightness(0.78); }
+    }
+
+    .fx-lightning {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 40%, #e2e8f0 50%, transparent 60%);
+      opacity: 0;
+      mix-blend-mode: screen;
+      animation: lightning-flash 0.09s ease-out 2;
+    }
+
+    @keyframes lightning-flash {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 0.35; }
+    }
+
+    .rain-drop-v2 {
+      position: absolute;
+      width: 2px;
+      height: 22px;
+      top: -30px;
+      margin-left: -1px;
+      background: linear-gradient(transparent, #94a3b8aa);
+      opacity: 0.85;
+      transform: rotate(12deg);
+      animation: rain-v2 linear forwards;
+      pointer-events: none;
+    }
+
+    @keyframes rain-v2 {
+      to {
+        transform: translate(28px, 110vh) rotate(12deg);
+        opacity: 0;
+      }
+    }
+
+    .fx-sad-float {
+      position: absolute;
+      font-size: 1.75rem;
+      pointer-events: none;
+      animation: sad-float-down 3.2s ease-in forwards;
+      filter: grayscale(0.3);
+      opacity: 0.9;
+    }
+
+    @keyframes sad-float-down {
+      0% {
+        transform: translateY(0) translateX(0) scale(1);
+        opacity: 0;
+      }
+      12% { opacity: 0.95; }
+      100% {
+        transform: translateY(120px) translateX(var(--drift)) scale(0.75);
+        opacity: 0;
+      }
+    }
+
+    .fx-sad-crack {
+      position: absolute;
+      z-index: 1;
+      width: 2px;
+      height: 120%;
+      left: 50%;
+      top: -10%;
+      background: linear-gradient(transparent, #33415588, transparent);
+      transform: translateX(-50%) rotate(var(--rot));
+      opacity: 0;
+      animation: crack-appear 0.5s ease-out 0.15s forwards;
+      pointer-events: none;
+    }
+
+    @keyframes crack-appear {
+      to { opacity: 0.55; }
+    }
+
+    .fx-rgb-sweep {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      mix-blend-mode: overlay;
+      opacity: 0.5;
+      background: linear-gradient(
+        110deg,
+        #ff0066,
+        #ffcc00,
+        #00ffaa,
+        #00aaff,
+        #aa00ff,
+        #ff0066
+      );
+      background-size: 500% 100%;
+      animation: fx-rgb-sweep-move 1.8s linear infinite;
+    }
+
+    .fx-rgb-strobe {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      mix-blend-mode: soft-light;
+      opacity: 0.35;
+      animation: fx-rgb-strobe 0.28s steps(2, end) infinite;
+      background: radial-gradient(circle at 30% 40%, #ff0088, transparent 45%),
+        radial-gradient(circle at 70% 60%, #00ffcc, transparent 40%),
+        radial-gradient(circle at 50% 80%, #ffff00, transparent 35%);
+    }
+
+    @keyframes fx-rgb-sweep-move {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 500% 50%; }
+    }
+
+    @keyframes fx-rgb-strobe {
+      0% {
+        opacity: 0.2;
+        filter: hue-rotate(0deg);
+      }
+      100% {
+        opacity: 0.55;
+        filter: hue-rotate(180deg);
+      }
+    }
+
+    .fx-party-emoji {
+      position: absolute;
+      font-size: clamp(1.6rem, 5vw, 2.8rem);
+      pointer-events: none;
+      text-shadow: 0 0 14px #000c;
+      animation: fx-party-emoji-float 2.6s ease-in-out forwards;
+    }
+
+    @keyframes fx-party-emoji-float {
+      0% {
+        opacity: 0;
+        transform: translate(0, 20px) scale(0.3) rotate(0deg);
+      }
+      15% { opacity: 1; }
+      100% {
+        opacity: 0;
+        transform: translate(var(--edx), var(--edy)) scale(1.15) rotate(var(--erot));
+      }
+    }
+
+    .fx-wizard {
+      position: absolute;
+      font-size: clamp(2.2rem, 7vw, 3.8rem);
+      line-height: 1;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 12px #000a);
+      text-shadow: 0 0 18px #a78bfaaa;
+    }
+
+    .fx-wizard.dance-a {
+      animation: wiz-bounce 0.65s ease-in-out infinite;
+    }
+
+    .fx-wizard.dance-b {
+      animation: wiz-sway 0.8s ease-in-out infinite;
+    }
+
+    .fx-wizard.dance-c {
+      animation: wiz-spin-bob 1.1s ease-in-out infinite;
+    }
+
+    .fx-wizard.dance-d {
+      animation: wiz-kick 0.75s ease-in-out infinite;
+    }
+
+    @keyframes wiz-bounce {
+      0%, 100% { transform: translateY(0) rotate(-8deg) scale(1); }
+      50% { transform: translateY(-22px) rotate(8deg) scale(1.05); }
+    }
+
+    @keyframes wiz-sway {
+      0%, 100% { transform: translateX(0) rotate(-12deg); }
+      50% { transform: translateX(16px) rotate(12deg); }
+    }
+
+    @keyframes wiz-spin-bob {
+      0% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-14px) rotate(180deg); }
+      100% { transform: translateY(0) rotate(360deg); }
+    }
+
+    @keyframes wiz-kick {
+      0%, 100% { transform: rotate(-6deg) translateY(0); }
+      35% { transform: rotate(18deg) translateY(-10px); }
+      70% { transform: rotate(-10deg) translateY(4px); }
+    }
+
+    h1 {
+      font-weight: 800;
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      letter-spacing: -0.03em;
+      margin: 0 0 0.35rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+    }
+
+    .dice-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      justify-content: center;
+      max-width: 560px;
+      margin-bottom: 2rem;
+    }
+
+    .die-btn {
+      appearance: none;
+      border: 2px solid #2d3a4d;
+      background: var(--panel);
+      color: var(--text);
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.72rem;
+      padding: 0.45rem 0.5rem 0.5rem;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.2rem;
+      min-width: 4.25rem;
+    }
+
+    .die-btn svg {
+      width: 40px;
+      height: 40px;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+
+    .die-btn:hover svg {
+      color: var(--accent);
+    }
+
+    .die-btn:hover {
+      border-color: var(--accent);
+      background: #243040;
+    }
+
+    .die-btn:active {
+      transform: scale(0.96);
+    }
+
+    .die-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      box-shadow: 0 0 0 3px #2dd4bf22;
+    }
+
+    .die-btn.active svg {
+      color: var(--accent);
+    }
+
+    .die-btn.in-pool {
+      border-color: #3d5a52;
+      box-shadow: 0 0 0 2px #2dd4bf33;
+    }
+
+    .die-btn .die-name {
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+    }
+
+    .pool-panel {
+      width: min(100%, 420px);
+      margin-bottom: 1rem;
+    }
+
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      justify-content: center;
+      min-height: 2.25rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .pool-chip {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid #3d4d63;
+      background: #1e293b;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .pool-chip:hover {
+      border-color: var(--accent);
+      background: #243040;
+    }
+
+    .pool-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 0.35rem;
+    }
+
+    .btn-roll,
+    .btn-clear {
+      appearance: none;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 0.55rem 1.1rem;
+      border-radius: 10px;
+      border: 2px solid #2d3a4d;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.2s, background 0.2s;
+    }
+
+    .btn-roll {
+      background: linear-gradient(160deg, #2dd4bf33, #1a222d);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .btn-roll:hover {
+      background: #2dd4bf44;
+    }
+
+    .btn-clear {
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    .btn-clear:hover {
+      border-color: #64748b;
+      color: var(--text);
+    }
+
+    .btn-roll:active,
+    .btn-clear:active {
+      transform: scale(0.97);
+    }
+
+    .pool-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100%, 380px);
+      min-height: 200px;
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, #243042, #151c26);
+      border: 2px solid #2d3a4d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+      padding: 1rem 0.6rem 1.1rem;
+      transition: opacity 0.35s ease, filter 0.35s ease;
+    }
+
+    .stage.rolling-away {
+      opacity: 0.35;
+      filter: blur(1px);
+    }
+
+    .stage.celebrate {
+      animation: celebrate-arena 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      border-color: #fde68a;
+      box-shadow:
+        0 0 0 0 #fcd34d00,
+        0 0 60px #fcd34d66,
+        inset 0 0 80px #fcd34d28;
+    }
+
+    .stage.sad {
+      animation: sad-quake 1.35s ease-in-out forwards;
+      border-color: #334155;
+      filter: saturate(0.45) brightness(0.82) contrast(1.08);
+      box-shadow: inset 0 0 70px #020617aa;
+    }
+
+    @keyframes celebrate-arena {
+      0% {
+        transform: scale(1) rotate(0deg);
+        box-shadow: 0 0 0 transparent, inset 0 0 20px #fcd34d00;
+      }
+      18% {
+        transform: scale(1.09) rotate(-1.5deg);
+        box-shadow: 0 0 80px #fcd34d99, inset 0 0 100px #fcd34d35;
+      }
+      38% {
+        transform: scale(1.03) rotate(1deg);
+      }
+      58% {
+        transform: scale(1.1) rotate(-1deg);
+        box-shadow: 0 0 100px #fbbf24aa, inset 0 0 110px #fcd34d40;
+      }
+      78% {
+        transform: scale(1.04) rotate(0.5deg);
+      }
+      100% {
+        transform: scale(1) rotate(0deg);
+        box-shadow: 0 0 48px #fcd34d55, inset 0 0 60px #fcd34d20;
+      }
+    }
+
+    @keyframes sad-quake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      10% { transform: translate(-10px, 3px) rotate(-0.8deg); }
+      22% { transform: translate(12px, -4px) rotate(0.9deg); }
+      35% { transform: translate(-8px, 5px) rotate(-0.5deg); }
+      48% { transform: translate(9px, -3px) rotate(0.6deg); }
+      62% { transform: translate(-11px, 2px) rotate(-0.4deg); }
+      76% { transform: translate(7px, -2px) rotate(0.3deg); }
+      90% { transform: translate(-4px, 1px) rotate(0deg); }
+    }
+
+    .result-wrap {
+      text-align: center;
+      z-index: 2;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .die-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+      gap: 0.55rem 0.65rem;
+      width: 100%;
+      max-width: 100%;
+      padding: 0 0.2rem;
+      justify-items: center;
+    }
+
+    .result-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 4.5rem;
+      padding: 0.45rem 0.35rem 0.5rem;
+      border-radius: 12px;
+      background: #1a2433cc;
+      border: 2px solid #334155;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .result-cell.is-max {
+      border-color: #fcd34d;
+      box-shadow: 0 0 16px #fcd34d44;
+    }
+
+    .result-cell.is-min {
+      border-color: #64748b;
+      box-shadow: inset 0 0 12px #0f172a88;
+    }
+
+    .result-cell-type {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .result-cell-val {
+      font-size: clamp(1.35rem, 5vw, 2.1rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .results-grid.rolling .result-cell-val {
+      animation: spin-num 0.12s linear infinite;
+      opacity: 0.75;
+    }
+
+    .results-grid.celebrate-blast .result-cell-val {
+      animation: celebrate-num 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      color: #fffbeb;
+      text-shadow:
+        0 0 20px #fbbf24,
+        0 0 40px #f59e0b88,
+        0 4px 0 #b45309;
+    }
+
+    .results-grid.sad-crush .result-cell-val {
+      animation: sad-num 1.1s ease-in forwards;
+      color: #94a3b8;
+      text-shadow: 0 6px 0 #1e293b;
+    }
+
+    @keyframes spin-num {
+      0%, 100% { transform: scale(1) rotate(-2deg); }
+      50% { transform: scale(1.05) rotate(2deg); }
+    }
+
+    @keyframes celebrate-num {
+      0% { transform: scale(0.2) rotate(-12deg); filter: blur(4px); }
+      55% { transform: scale(1.18) rotate(4deg); filter: blur(0); }
+      75% { transform: scale(0.96) rotate(-2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes sad-num {
+      0% { transform: scale(1) translateY(0); }
+      35% { transform: scale(0.88) translateY(10px) rotate(-2deg); }
+      100% { transform: scale(0.82) translateY(18px) rotate(-3deg); }
+    }
+
+    .mood {
+      margin-top: 1rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      min-height: 1.5em;
+    }
+
+    .mood.celebrate {
+      color: #fef3c7;
+      font-size: 1.28rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 24px #fbbf24aa, 0 2px 0 #b45309;
+      animation: mood-win-pulse 0.7s ease-in-out infinite alternate;
+    }
+
+    .mood.sad {
+      color: #cbd5e1;
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-style: italic;
+      text-shadow: 0 2px 12px #0008;
+      animation: mood-sad-flicker 2.4s ease-in-out infinite;
+    }
+
+    @keyframes mood-win-pulse {
+      from { transform: scale(1); filter: brightness(1); }
+      to { transform: scale(1.04); filter: brightness(1.12); }
+    }
+
+    @keyframes mood-sad-flicker {
+      0%, 100% { opacity: 1; }
+      40% { opacity: 0.72; }
+      55% { opacity: 0.9; }
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.85rem;
+      max-width: 380px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* Full-viewport flying die layer */
+    #rollLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      overflow: hidden;
+    }
+
+    .fly-batch {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      will-change: transform;
+      filter: drop-shadow(0 14px 28px #000000b0);
+    }
+
+    .fly-die {
+      position: relative;
+      flex: 0 0 auto;
+      width: 128px;
+      height: 128px;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .fly-die--mini {
+      filter: drop-shadow(0 8px 16px #00000099);
+    }
+
+    .fly-die--mini .fly-hud {
+      font-size: 1.05rem;
+    }
+
+    .fly-die--mini.v-large .fly-hud {
+      font-size: 0.92rem;
+    }
+
+    .fly-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      perspective: 520px;
+      transform-style: preserve-3d;
+    }
+
+    .fly-viewport canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .fly-hud {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: #f1f7ff;
+      text-shadow:
+        0 0 14px #000e,
+        0 2px 10px #000c,
+        0 0 2px #000;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .fly-die.v-large .fly-hud {
+      font-size: 1.38rem;
+    }
+
+    .fly-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      transform-style: preserve-3d;
+      animation: fly-fallback-tumble 0.55s linear infinite;
+    }
+
+    .fly-fallback svg {
+      width: 86%;
+      height: 86%;
+    }
+
+    @keyframes fly-fallback-tumble {
+      to {
+        transform: rotateX(360deg) rotateY(220deg);
+      }
+    }
+
+    /* Confetti (stage-local extra layer) */
+    .confetti-piece {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: confetti-fall 1.55s ease-out forwards;
+    }
+
+    @keyframes confetti-fall {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx), var(--dy)) rotate(920deg) scale(0.4);
+      }
+    }
+
+    .rain-drop {
+      position: absolute;
+      width: 2px;
+      height: 18px;
+      background: linear-gradient(transparent, #64748baa);
+      top: -24px;
+      animation: rain 1.15s linear forwards;
+      pointer-events: none;
+    }
+
+    @keyframes rain {
+      to {
+        transform: translateY(420px);
+        opacity: 0;
+      }
+    }
+
+    .sparkle {
+      position: absolute;
+      font-size: 2rem;
+      animation: sparkle-pop 1.35s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+      pointer-events: none;
+      filter: drop-shadow(0 0 12px #fcd34d);
+    }
+
+    @keyframes sparkle-pop {
+      0% { opacity: 0; transform: scale(0) rotate(-25deg); }
+      22% { opacity: 1; transform: scale(1.35) rotate(8deg); }
+      100% { opacity: 0; transform: scale(0.45) translateY(-52px) rotate(25deg); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Dice roller</h1>
+  <p class="subtitle">Build a pool of up to six dice (any mix), then roll them together — 3D dice fly in and land on your results.</p>
+
+  <div class="dice-bar" id="diceBar" role="toolbar" aria-label="Add dice to pool"></div>
+
+  <div class="pool-panel">
+    <div class="pool-chips" id="poolChips" aria-label="Dice in pool"></div>
+    <div class="pool-actions">
+      <button type="button" class="btn-roll" id="btnRoll">Roll pool</button>
+      <button type="button" class="btn-clear" id="btnClear">Clear pool</button>
+    </div>
+    <p class="pool-hint">Tap a die type to add it. Max <strong>6</strong> dice total. Remove chips to drop one. Clear resets to one d6.</p>
+  </div>
+
+  <div class="stage" id="stage" aria-live="polite" aria-busy="false">
+    <div class="result-wrap">
+      <div class="die-label" id="dieLabel">Pool</div>
+      <div class="results-grid" id="resultsGrid"></div>
+      <div class="mood" id="mood"></div>
+    </div>
+  </div>
+
+  <p class="hint">
+    Each button shows that die’s <strong>shape</strong>. <strong>d10</strong> is <strong>0–9</strong> (0 is low, 9 is high). <strong>d10%</strong> is tens (00–90); <strong>00</strong> is low, <strong>90</strong> is high.
+    Max or min on <em>any</em> die in the pool triggers the big celebration or storm; matching cells are highlighted.
+  </p>
+
+  <div id="fxRoot" aria-hidden="true"></div>
+
+  <div id="rollLayer" aria-hidden="true"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const SHAPE_SVG = {
+      d4: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M24 7L41 38H7L24 7Z"/><path d="M24 7L24 30M7 38L24 30L41 38"/></svg>`,
+      d6: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M14 18l10-6 10 6v14l-10 6-10-6V18z"/><path d="M24 12v14M14 18l10 6 10-6M24 32V18"/></svg>`,
+      d8: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M24 6L40 24L24 42L8 24L24 6Z"/><path d="M8 24h32M24 6v36"/></svg>`,
+      d10: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M24 5c8 6 14 14 14 19s-6 13-14 19C16 37 10 29 10 24S16 11 24 5Z"/><path d="M10 24h28M24 5v38"/><path d="M16 15l16 18M32 15L16 33" opacity=".55"/></svg>`,
+      d10p: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M24 5c8 6 14 14 14 19s-6 13-14 19C16 37 10 29 10 24S16 11 24 5Z"/><path d="M10 24h28"/><circle cx="36" cy="36" r="7" fill="currentColor" fill-opacity=".2"/><text x="36" y="39" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none">%</text></svg>`,
+      d12: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M24 5l8.5 6.2 3.3 10-5.6 8.6H15.8L10.2 21.2l3.3-10L24 5z"/><path d="M10.2 21.2l6.6 4.3 7.2-1.5 7.2 1.5 6.6-4.3" opacity=".75"/><path d="M16.8 25.5L14 35l10-3 10 3-2.8-9.5"/></svg>`,
+      d20: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M24 5l18 14-7 22H13l-7-22L24 5Z"/><path d="M24 5v31M6 19l18 17 18-17M13 41l11-36 11 36"/></svg>`,
+    };
+
+    const DICE = [
+      { id: "d4", shapeKey: "d4", label: "d4", min: 1, max: 4, roll: () => randInt(1, 4), format: (n) => String(n) },
+      { id: "d6", shapeKey: "d6", label: "d6", min: 1, max: 6, roll: () => randInt(1, 6), format: (n) => String(n) },
+      { id: "d8", shapeKey: "d8", label: "d8", min: 1, max: 8, roll: () => randInt(1, 8), format: (n) => String(n) },
+      { id: "d10", shapeKey: "d10", label: "d10", min: 0, max: 9, roll: () => randInt(0, 9), format: (n) => String(n) },
+      {
+        id: "d10p",
+        shapeKey: "d10p",
+        label: "d10%",
+        min: 0,
+        max: 90,
+        roll: () => randInt(0, 9) * 10,
+        format: (n) => (n === 0 ? "00" : String(n)),
+      },
+      { id: "d12", shapeKey: "d12", label: "d12", min: 1, max: 12, roll: () => randInt(1, 12), format: (n) => String(n) },
+      { id: "d20", shapeKey: "d20", label: "d20", min: 1, max: 20, roll: () => randInt(1, 20), format: (n) => String(n) },
+    ];
+
+    function randInt(a, b) {
+      return a + Math.floor(Math.random() * (b - a + 1));
+    }
+
+    const diceBar = document.getElementById("diceBar");
+    const stage = document.getElementById("stage");
+    const dieLabel = document.getElementById("dieLabel");
+    const resultsGrid = document.getElementById("resultsGrid");
+    const mood = document.getElementById("mood");
+    const rollLayer = document.getElementById("rollLayer");
+    const poolChips = document.getElementById("poolChips");
+    const btnRoll = document.getElementById("btnRoll");
+    const btnClear = document.getElementById("btnClear");
+
+    const MAX_POOL = 6;
+    let diePool = [];
+    let rolling = false;
+    let previewIntervalId = null;
+    let flyAnimation = null;
+    const flyThreeCleanups = [];
+
+    function ensureDefaultPool() {
+      if (diePool.length === 0) diePool.push(DICE[1]);
+    }
+
+    function addToPool(d) {
+      if (diePool.length >= MAX_POOL) return;
+      diePool.push(d);
+      renderPool();
+    }
+
+    function removePoolAt(i) {
+      if (i < 0 || i >= diePool.length) return;
+      diePool.splice(i, 1);
+      ensureDefaultPool();
+      renderPool();
+    }
+
+    function renderPool() {
+      ensureDefaultPool();
+      poolChips.innerHTML = "";
+      diePool.forEach((d, i) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "pool-chip";
+        chip.textContent = d.label + " ×";
+        chip.title = "Remove " + d.label;
+        chip.addEventListener("click", () => removePoolAt(i));
+        poolChips.appendChild(chip);
+      });
+      updateDiceBarInPool();
+      dieLabel.textContent = "Pool (" + diePool.length + ")";
+    }
+
+    function updateDiceBarInPool() {
+      document.querySelectorAll(".die-btn").forEach((btn) => {
+        const id = btn.dataset.dieId;
+        const n = diePool.filter((d) => d.id === id).length;
+        btn.classList.toggle("in-pool", n > 0);
+      });
+    }
+
+    function iconFor(d) {
+      const wrap = document.createElement("span");
+      wrap.innerHTML = SHAPE_SVG[d.shapeKey] || SHAPE_SVG.d6;
+      const svg = wrap.firstElementChild;
+      svg.setAttribute("aria-hidden", "true");
+      return svg;
+    }
+
+    function buildBar() {
+      DICE.forEach((d) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "die-btn";
+        btn.dataset.dieId = d.id;
+        btn.appendChild(iconFor(d));
+        const name = document.createElement("span");
+        name.className = "die-name";
+        name.textContent = d.label;
+        btn.appendChild(name);
+        btn.title = "Add " + d.label + " to pool (max " + MAX_POOL + " dice)";
+        btn.addEventListener("click", () => addToPool(d));
+        diceBar.appendChild(btn);
+      });
+    }
+
+    function clearEffects() {
+      stage.querySelectorAll(".confetti-piece, .rain-drop, .sparkle, .fx-sad-crack").forEach((el) => el.remove());
+      const fx = document.getElementById("fxRoot");
+      if (fx) fx.innerHTML = "";
+      document.body.classList.remove("fx-win-bg", "fx-sad-bg");
+      resultsGrid.classList.remove("celebrate-blast", "sad-crush", "rolling");
+      stage.style.removeProperty("--tone");
+    }
+
+    function burstConfetti(mult) {
+      const inT = 1;
+      const m = mult == null ? 1 : Math.min(2.35, Math.max(0.85, Number(mult)));
+      const fx = document.getElementById("fxRoot");
+      const colors = ["#fcd34d", "#fbbf24", "#f472b6", "#5eead4", "#a78bfa", "#fb923c", "#4ade80", "#f9a8d4", "#fde047"];
+      const rect = stage.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const scx = rect.width / 2;
+      const scy = rect.height / 2;
+
+      if (fx) {
+        const flash = document.createElement("div");
+        flash.className = "fx-gold-flash";
+        fx.appendChild(flash);
+        window.setTimeout(() => flash.remove(), 700);
+
+        const burstCount = Math.round((10 + inT * 148) * m);
+        for (let i = 0; i < burstCount; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const speed = 90 + inT * 50 + Math.random() * (160 + inT * 420);
+          const p = document.createElement("div");
+          p.className = "confetti-burst";
+          p.style.left = cx + "px";
+          p.style.top = cy + "px";
+          p.style.width = 4 + Math.random() * (5 + inT * 5) + "px";
+          p.style.height = 6 + Math.random() * (6 + inT * 11) + "px";
+          p.style.borderRadius = Math.random() > 0.5 ? "50%" : "3px";
+          p.style.background = colors[i % colors.length];
+          p.style.animationDelay = Math.random() * (0.08 + inT * 0.08) + "s";
+          p.style.setProperty("--vx", Math.cos(ang) * speed + "px");
+          p.style.setProperty("--vy", Math.sin(ang) * speed - (60 + inT * 40 + Math.random() * (120 + inT * 130)) + "px");
+          p.style.setProperty("--spin", 400 + Math.floor(inT * 1200 + Math.random() * 900) + "deg");
+          fx.appendChild(p);
+          window.setTimeout(() => p.remove(), 1600 + inT * 1100);
+        }
+
+        if (inT > 0.14) {
+          const streamers = Math.round((4 + inT * 44) * m);
+          for (let i = 0; i < streamers; i++) {
+            const ang = (i / Math.max(1, streamers)) * Math.PI * 2 + Math.random() * 0.25;
+            const speed = 120 + inT * 90 + Math.random() * (120 + inT * 280);
+            const st = document.createElement("div");
+            st.className = "confetti-streamer";
+            st.style.left = cx + "px";
+            st.style.top = cy + "px";
+            st.style.background = colors[(i + 3) % colors.length];
+            st.style.animationDelay = 0.04 + Math.random() * (0.08 + inT * 0.14) + "s";
+            st.style.setProperty("--vx", Math.cos(ang) * speed + "px");
+            st.style.setProperty("--vy", Math.sin(ang) * speed - (30 + inT * 30 + Math.random() * (40 + inT * 130)) + "px");
+            st.style.setProperty("--r0", Math.random() * 360 + "deg");
+            st.style.setProperty("--r1", 400 + Math.random() * (200 + inT * 720) + "deg");
+            fx.appendChild(st);
+            window.setTimeout(() => st.remove(), 1800 + inT * 1100);
+          }
+        }
+
+        if (inT > 0.18) {
+          const icons = ["⭐", "✨", "💫", "🌟", "🏆", "🎉", "🔥", "👑"];
+          const stars = Math.round((1 + inT * 21) * m);
+          for (let i = 0; i < stars; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const dist = 45 + inT * 40 + Math.random() * (40 + inT * 200);
+            const s = document.createElement("div");
+            s.className = "fx-star-trail";
+            s.style.fontSize = 1.2 + inT * 1.1 + "rem";
+            s.textContent = icons[i % icons.length];
+            s.style.left = cx + "px";
+            s.style.top = cy + "px";
+            s.style.animationDelay = i * (0.025 + (1 - inT) * 0.02) + "s";
+            s.style.setProperty("--sx", Math.cos(a) * dist + "px");
+            s.style.setProperty("--sy", Math.sin(a) * dist + "px");
+            fx.appendChild(s);
+            window.setTimeout(() => s.remove(), 1100 + inT * 600);
+          }
+        }
+      }
+
+      const stageBits = Math.round((6 + inT * 48) * m);
+      for (let i = 0; i < stageBits; i++) {
+        const p = document.createElement("div");
+        p.className = "confetti-piece";
+        p.style.left = scx + (Math.random() - 0.5) * rect.width * (0.55 + inT * 0.32) + "px";
+        p.style.top = scy + (Math.random() - 0.5) * rect.height * (0.5 + inT * 0.28) + "px";
+        p.style.background = colors[i % colors.length];
+        const dx = (Math.random() - 0.5) * (140 + inT * 130);
+        const dy = -(55 + inT * 50 + Math.random() * (60 + inT * 170));
+        p.style.setProperty("--dx", dx + "px");
+        p.style.setProperty("--dy", dy + "px");
+        p.style.animationDelay = Math.random() * (0.1 + inT * 0.1) + "s";
+        stage.appendChild(p);
+        window.setTimeout(() => p.remove(), 1300 + inT * 600);
+      }
+
+      const sparkN = Math.round((1 + Math.floor(inT * 13)) * m);
+      for (let i = 0; i < sparkN; i++) {
+        const s = document.createElement("div");
+        s.className = "sparkle";
+        s.textContent = ["✨", "⭐", "🎉", "🏆", "💫", "🌟", "🎊", "👑"][i % 8];
+        s.style.left = 8 + Math.random() * (rect.width - 40) + "px";
+        s.style.top = 10 + Math.random() * (rect.height - 50) + "px";
+        s.style.animationDelay = i * (0.04 + (1 - inT) * 0.04) + "s";
+        s.style.fontSize = 1.1 + inT * 1.1 + "rem";
+        stage.appendChild(s);
+        window.setTimeout(() => s.remove(), 1100 + inT * 450);
+      }
+    }
+
+    function rainSad() {
+      const inT = 1;
+      const fx = document.getElementById("fxRoot");
+      const rect = stage.getBoundingClientRect();
+
+      if (fx) {
+        const vignette = document.createElement("div");
+        vignette.className = "fx-sad-vignette";
+        fx.appendChild(vignette);
+        window.setTimeout(() => vignette.remove(), 5200);
+
+        const flashes = inT < 0.2 ? 0 : inT < 0.42 ? 1 : inT < 0.72 ? 2 : 3;
+        const bases = [180, 520, 980];
+        for (let k = 0; k < flashes; k++) {
+          window.setTimeout(() => {
+            const L = document.createElement("div");
+            L.className = "fx-lightning";
+            fx.appendChild(L);
+            window.setTimeout(() => L.remove(), 140);
+          }, bases[k] + Math.random() * (220 + (1 - inT) * 200));
+        }
+
+        const rainV = Math.round(12 + inT * 100);
+        for (let i = 0; i < rainV; i++) {
+          const r = document.createElement("div");
+          r.className = "rain-drop-v2";
+          r.style.left = Math.random() * 100 + "vw";
+          r.style.animationDuration = 0.65 + (1 - inT) * 0.35 + Math.random() * (0.5 + inT * 0.75) + "s";
+          r.style.animationDelay = Math.random() * (0.6 + inT * 0.9) + "s";
+          fx.appendChild(r);
+          window.setTimeout(() => r.remove(), 2600 + inT * 1200);
+        }
+
+        const floaterN = Math.round(inT * 17);
+        const floaters = ["😢", "💧", "📉", "☁️", "🌧️", "😔"];
+        for (let i = 0; i < floaterN; i++) {
+          const f = document.createElement("div");
+          f.className = "fx-sad-float";
+          f.textContent = floaters[i % floaters.length];
+          f.style.left = rect.left + Math.random() * rect.width + "px";
+          f.style.top = rect.top + 10 + Math.random() * (rect.height * (0.35 + inT * 0.15)) + "px";
+          f.style.setProperty("--drift", -40 - inT * 20 + Math.random() * (80 + inT * 40) + "px");
+          f.style.animationDelay = Math.random() * (0.35 + inT * 0.4) + "s";
+          f.style.fontSize = 1.25 + inT * 0.65 + "rem";
+          fx.appendChild(f);
+          window.setTimeout(() => f.remove(), 2600 + inT * 1600);
+        }
+      }
+
+      const crackAngles = [-20, 14, -7];
+      const crackCount = inT < 0.26 ? 0 : inT < 0.5 ? 1 : inT < 0.78 ? 2 : 3;
+      for (let idx = 0; idx < crackCount; idx++) {
+        const crack = document.createElement("div");
+        crack.className = "fx-sad-crack";
+        crack.style.setProperty("--rot", crackAngles[idx] + "deg");
+        crack.style.left = 22 + idx * 26 + "%";
+        stage.appendChild(crack);
+        window.setTimeout(() => crack.remove(), 3200 + inT * 1600);
+      }
+
+      const w = rect.width;
+      const stageRain = Math.round(6 + inT * 44);
+      for (let i = 0; i < stageRain; i++) {
+        const r = document.createElement("div");
+        r.className = "rain-drop";
+        r.style.left = Math.random() * w + "px";
+        r.style.animationDelay = Math.random() * (0.35 + inT * 0.35) + "s";
+        r.style.animationDuration = 0.55 + (1 - inT) * 0.35 + Math.random() * (0.35 + inT * 0.35) + "s";
+        stage.appendChild(r);
+        window.setTimeout(() => r.remove(), 1400 + inT * 800);
+      }
+    }
+
+    function dieAtMax(d, val) {
+      return Number(val) === Number(d.max);
+    }
+
+    function dieAtMin(d, val) {
+      return Number(val) === Number(d.min);
+    }
+
+    function launchPartyFX(opts) {
+      const fx = document.getElementById("fxRoot");
+      if (!fx) return;
+      const allMax = !!opts.allMax;
+      const duration = opts.duration || 4200;
+
+      const sweep = document.createElement("div");
+      sweep.className = "fx-rgb-sweep fx-party-piece";
+      fx.appendChild(sweep);
+      const strobe = document.createElement("div");
+      strobe.className = "fx-rgb-strobe fx-party-piece";
+      fx.appendChild(strobe);
+
+      const emojis = [
+        "🎉",
+        "🎊",
+        "✨",
+        "⭐",
+        "💫",
+        "🌟",
+        "🔥",
+        "👑",
+        "🏆",
+        "🥳",
+        "💥",
+        "🎆",
+        "🎇",
+        "💖",
+        "⚡",
+        "🪄",
+        "💃",
+        "🕺",
+        "🫶",
+        "🚀",
+        "🌈",
+        "💯",
+        "🎁",
+        "🍾",
+      ];
+      const nEm = allMax ? 48 : 28;
+      for (let i = 0; i < nEm; i++) {
+        const el = document.createElement("div");
+        el.className = "fx-party-emoji fx-party-piece";
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = Math.random() * 92 + 4 + "%";
+        el.style.top = Math.random() * 76 + 10 + "%";
+        el.style.setProperty("--edx", -90 + Math.random() * 180 + "px");
+        el.style.setProperty("--edy", -110 - Math.random() * 150 + "px");
+        el.style.setProperty("--erot", -200 + Math.random() * 400 + "deg");
+        el.style.animationDelay = Math.random() * 0.4 + "s";
+        el.style.animationDuration = 2.1 + Math.random() * 1.4 + "s";
+        fx.appendChild(el);
+      }
+
+      const skins = ["🧙‍♂️", "🧙‍♀️", "🧙", "🧙‍♂️", "🧙‍♀️"];
+      const dances = ["dance-a", "dance-b", "dance-c", "dance-d"];
+      const nWiz = allMax ? 12 : 8;
+      for (let w = 0; w < nWiz; w++) {
+        const el = document.createElement("div");
+        el.className = "fx-wizard fx-party-piece " + dances[w % 4];
+        el.textContent = skins[w % skins.length];
+        el.style.left = 5 + ((w * 67 + Math.random() * 22) % 82) + "%";
+        el.style.top = 14 + ((w * 23 + Math.random() * 18) % 58) + "%";
+        el.style.animationDelay = w * 0.07 + Math.random() * 0.12 + "s";
+        fx.appendChild(el);
+      }
+
+      window.setTimeout(() => {
+        fx.querySelectorAll(".fx-party-piece").forEach((n) => n.remove());
+      }, duration);
+    }
+
+    function randomEdgePoint(m) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const e = Math.floor(Math.random() * 4);
+      if (e === 0) return { x: m + Math.random() * (w - 2 * m), y: m };
+      if (e === 1) return { x: w - m, y: m + Math.random() * (h - 2 * m) };
+      if (e === 2) return { x: m + Math.random() * (w - 2 * m), y: h - m };
+      return { x: m, y: m + Math.random() * (h - 2 * m) };
+    }
+
+    function randomInnerPoint(m) {
+      return {
+        x: m + Math.random() * (window.innerWidth - 2 * m),
+        y: m + Math.random() * (window.innerHeight - 2 * m),
+      };
+    }
+
+    function buildKeyframes(endX, endY, halfW, halfH) {
+      const halfX = halfW == null ? 64 : halfW;
+      const halfY = halfH == null ? 64 : halfH;
+      const m = 64;
+      const start = randomEdgePoint(m);
+      const w1 = randomInnerPoint(m);
+      const w2 = randomInnerPoint(m);
+      const w3 = randomInnerPoint(m);
+      return [
+        { t: 0, x: start.x, y: start.y },
+        { t: 0.22, x: w1.x, y: w1.y },
+        { t: 0.48, x: w2.x, y: w2.y },
+        { t: 0.72, x: w3.x, y: w3.y },
+        { t: 1, x: endX, y: endY },
+      ].map((k) => ({
+        offset: k.t,
+        transform: `translate(${k.x - halfX}px, ${k.y - halfY}px)`,
+      }));
+    }
+
+    function makeGeometryForDie(d) {
+      const T = window.THREE;
+      if (!T) return null;
+      switch (d.id) {
+        case "d4":
+          return new T.TetrahedronGeometry(1.14, 0);
+        case "d6":
+          return new T.BoxGeometry(1.28, 1.28, 1.28);
+        case "d8":
+          return new T.OctahedronGeometry(1.18, 0);
+        case "d10": {
+          const g = new T.OctahedronGeometry(1, 0);
+          g.scale(0.84, 1.42, 0.84);
+          return g;
+        }
+        case "d10p": {
+          const g = new T.OctahedronGeometry(1, 0);
+          g.scale(0.84, 1.42, 0.84);
+          return g;
+        }
+        case "d12":
+          return new T.DodecahedronGeometry(1.08, 0);
+        case "d20":
+          return new T.IcosahedronGeometry(1.12, 0);
+        default:
+          return new T.BoxGeometry(1.2, 1.2, 1.2);
+      }
+    }
+
+    function attachThreeFlyingDie(viewport, d, pixelSize) {
+      const T = window.THREE;
+      if (!T) return null;
+
+      const size = pixelSize == null ? 128 : pixelSize;
+      const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(size, size);
+      renderer.setClearColor(0x000000, 0);
+
+      const scene = new T.Scene();
+      const camera = new T.PerspectiveCamera(40, 1, 0.06, 80);
+      camera.position.set(2.35, 2.55, 3.45);
+      camera.lookAt(0, 0, 0);
+
+      const key = new T.DirectionalLight(0xffffff, 1.2);
+      key.position.set(5, 7, 6);
+      scene.add(key);
+      scene.add(new T.AmbientLight(0xb8e8ff, 0.32));
+      const rim = new T.DirectionalLight(0x5eead4, 0.45);
+      rim.position.set(-4, -2, -3);
+      scene.add(rim);
+
+      const geometry = makeGeometryForDie(d);
+      if (!geometry) return null;
+
+      const baseColor = d.id === "d10p" ? 0x6ecab8 : d.id === "d10" ? 0x6eb0ff : 0x7ab8ff;
+      const material = new T.MeshStandardMaterial({
+        color: baseColor,
+        metalness: 0.22,
+        roughness: 0.4,
+        flatShading: true,
+        emissive: 0x061018,
+        emissiveIntensity: 0.2,
+      });
+      const mesh = new T.Mesh(geometry, material);
+      scene.add(mesh);
+
+      viewport.insertBefore(renderer.domElement, viewport.firstChild);
+
+      const spin = {
+        x: 0.09 + Math.random() * 0.07,
+        y: 0.11 + Math.random() * 0.08,
+        z: 0.08 + Math.random() * 0.06,
+      };
+
+      let rafId = 0;
+      function tick() {
+        mesh.rotation.x += spin.x;
+        mesh.rotation.y += spin.y;
+        mesh.rotation.z += spin.z;
+        renderer.render(scene, camera);
+        rafId = requestAnimationFrame(tick);
+      }
+      tick();
+
+      function cleanup() {
+        cancelAnimationFrame(rafId);
+        material.dispose();
+        geometry.dispose();
+        renderer.dispose();
+        const el = renderer.domElement;
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      }
+
+      return cleanup;
+    }
+
+    function attachFallbackFlyingDie(viewport, d) {
+      const fb = document.createElement("div");
+      fb.className = "fly-fallback";
+      fb.innerHTML = SHAPE_SVG[d.shapeKey] || SHAPE_SVG.d6;
+      viewport.insertBefore(fb, viewport.firstChild);
+      return () => {
+        if (fb.parentNode) fb.parentNode.removeChild(fb);
+      };
+    }
+
+    function createFlyingBatch(pool) {
+      const n = pool.length;
+      let cellPx = n === 1 ? 128 : n <= 3 ? 100 : n <= 5 ? 80 : 68;
+      const gap = 6;
+      const maxW = window.innerWidth - 48;
+      let batchW = n * cellPx + (n - 1) * gap;
+      if (batchW > maxW) {
+        cellPx = Math.max(56, Math.floor((maxW - (n - 1) * gap) / n));
+        batchW = n * cellPx + (n - 1) * gap;
+      }
+
+      const batch = document.createElement("div");
+      batch.className = "fly-batch";
+      batch.style.width = batchW + "px";
+      batch.style.height = cellPx + "px";
+
+      const faces = [];
+      flyThreeCleanups.length = 0;
+
+      pool.forEach((d) => {
+        const wrap = document.createElement("div");
+        wrap.className = "fly-die fly-die--mini" + (d.label.length > 3 ? " v-large" : "");
+        wrap.style.width = cellPx + "px";
+        wrap.style.height = cellPx + "px";
+
+        const viewport = document.createElement("div");
+        viewport.className = "fly-viewport";
+        const hud = document.createElement("div");
+        hud.className = "fly-hud";
+        hud.textContent = "·";
+        viewport.appendChild(hud);
+        wrap.appendChild(viewport);
+        batch.appendChild(wrap);
+
+        const threeCleanup = attachThreeFlyingDie(viewport, d, cellPx);
+        const cleanup = threeCleanup || attachFallbackFlyingDie(viewport, d);
+        flyThreeCleanups.push(cleanup);
+        faces.push(hud);
+      });
+
+      rollLayer.appendChild(batch);
+      return {
+        batch,
+        faces,
+        batchHalfW: batchW / 2,
+        batchHalfH: cellPx / 2,
+      };
+    }
+
+    function stopFly() {
+      if (previewIntervalId !== null) {
+        clearInterval(previewIntervalId);
+        previewIntervalId = null;
+      }
+      while (flyThreeCleanups.length) {
+        const c = flyThreeCleanups.pop();
+        try {
+          c();
+        } catch (_) {}
+      }
+      if (flyAnimation) {
+        try {
+          flyAnimation.cancel();
+        } catch (_) {}
+        flyAnimation = null;
+      }
+      rollLayer.innerHTML = "";
+    }
+
+    function renderResultCells(finals) {
+      resultsGrid.innerHTML = "";
+      finals.forEach(({ d, val }) => {
+        const cell = document.createElement("div");
+        cell.className = "result-cell";
+        if (dieAtMax(d, val)) cell.classList.add("is-max");
+        else if (dieAtMin(d, val)) cell.classList.add("is-min");
+        cell.innerHTML =
+          '<span class="result-cell-type">' +
+          d.label +
+          '</span><span class="result-cell-val">' +
+          d.format(val) +
+          "</span>";
+        resultsGrid.appendChild(cell);
+      });
+    }
+
+    function finishRollPool(finals) {
+      resultsGrid.classList.remove("rolling");
+      renderResultCells(finals);
+      const anyMax = finals.some(({ d, val }) => dieAtMax(d, val));
+      const anyMin = finals.some(({ d, val }) => dieAtMin(d, val));
+      const allMax = finals.length > 0 && finals.every(({ d, val }) => dieAtMax(d, val));
+      document.body.classList.remove("fx-win-bg", "fx-sad-bg");
+      stage.style.removeProperty("--tone");
+      stage.classList.remove("celebrate", "sad");
+      resultsGrid.classList.remove("celebrate-blast", "sad-crush");
+
+      if (anyMax) {
+        document.body.classList.add("fx-win-bg");
+        window.setTimeout(
+          () => document.body.classList.remove("fx-win-bg"),
+          allMax ? 3600 : 2600,
+        );
+        stage.classList.add("celebrate");
+        mood.className = "mood celebrate";
+        mood.textContent = allMax
+          ? "COSMIC JACKPOT — every die in your pool hit its ceiling! RGB chaos, dancing wizards, and absolutely no chill."
+          : "MAXIMUM! At least one die exploded its top face — full-volume celebration engaged.";
+        burstConfetti(allMax ? 1.75 : 1.2);
+        launchPartyFX({ allMax, duration: allMax ? 5800 : 4400 });
+        if (allMax) {
+          window.setTimeout(() => burstConfetti(1.5), 340);
+        }
+        void resultsGrid.offsetWidth;
+        resultsGrid.classList.add("celebrate-blast");
+        window.setTimeout(() => resultsGrid.classList.remove("celebrate-blast"), allMax ? 1200 : 920);
+      } else if (anyMin) {
+        document.body.classList.add("fx-sad-bg");
+        window.setTimeout(() => document.body.classList.remove("fx-sad-bg"), 3200);
+        stage.classList.add("sad");
+        mood.className = "mood sad";
+        mood.textContent =
+          "Minimum… a hollow, echoing failure. The storm rolls in, the lights flicker, and the dice do not apologize.";
+        rainSad();
+        void resultsGrid.offsetWidth;
+        resultsGrid.classList.add("sad-crush");
+        window.setTimeout(() => resultsGrid.classList.remove("sad-crush"), 1250);
+      } else {
+        mood.textContent = "";
+        mood.className = "mood";
+      }
+      rolling = false;
+      stage.classList.remove("rolling-away");
+      stage.setAttribute("aria-busy", "false");
+    }
+
+    function rollCurrent() {
+      stopFly();
+      ensureDefaultPool();
+      const pool = diePool.slice();
+      rolling = true;
+      mood.textContent = "";
+      mood.className = "mood";
+      stage.classList.remove("celebrate", "sad");
+      stage.style.removeProperty("--tone");
+      clearEffects();
+      stage.classList.add("rolling-away");
+      stage.setAttribute("aria-busy", "true");
+      resultsGrid.classList.add("rolling");
+      resultsGrid.innerHTML = "";
+      pool.forEach((d) => {
+        const cell = document.createElement("div");
+        cell.className = "result-cell";
+        cell.innerHTML =
+          '<span class="result-cell-type">' +
+          d.label +
+          '</span><span class="result-cell-val">…</span>';
+        resultsGrid.appendChild(cell);
+      });
+
+      const finals = pool.map((d) => ({ d, val: d.roll() }));
+      const rect = stage.getBoundingClientRect();
+      const endX = rect.left + rect.width / 2;
+      const endY = rect.top + rect.height / 2;
+
+      const { batch, faces, batchHalfW, batchHalfH } = createFlyingBatch(pool);
+      const kf = buildKeyframes(endX, endY, batchHalfW, batchHalfH);
+      const duration = 2600 + Math.floor(Math.random() * 400);
+
+      previewIntervalId = window.setInterval(() => {
+        pool.forEach((d, i) => {
+          faces[i].textContent = d.format(d.roll());
+        });
+      }, 70);
+
+      const lockAt = duration - 420;
+      window.setTimeout(() => {
+        if (previewIntervalId) {
+          clearInterval(previewIntervalId);
+          previewIntervalId = null;
+        }
+        pool.forEach((d, i) => {
+          faces[i].textContent = d.format(finals[i].val);
+        });
+      }, Math.max(0, lockAt));
+
+      flyAnimation = batch.animate(kf, {
+        duration,
+        easing: "cubic-bezier(0.18, 0.85, 0.28, 1)",
+        fill: "forwards",
+      });
+
+      flyAnimation.onfinish = () => {
+        stopFly();
+        finishRollPool(finals);
+      };
+    }
+
+    diePool = [DICE[1]];
+    buildBar();
+    renderPool();
+    btnRoll.addEventListener("click", () => rollCurrent());
+    btnClear.addEventListener("click", () => {
+      diePool = [DICE[1]];
+      renderPool();
+    });
+    stage.style.cursor = "pointer";
+    stage.title = "Click to roll pool";
+    stage.addEventListener("click", () => rollCurrent());
+
+    const firstBtn = diceBar.querySelector(".die-btn");
+    if (firstBtn) firstBtn.focus();
+  </script>
+</body>
+</html>
